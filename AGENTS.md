@@ -17,6 +17,8 @@ workbook is correct.**
 - `web/app.py`: local Streamlit adapter; no analysis logic belongs here.
 - `action/` and `scripts/`: GitHub Action adapter and base/head workbook orchestration.
 - `examples/`: synthetic rules and reproducible demo-workbook generator.
+- `benchmarks/`: deterministic synthetic workbook generation and measurement of the review path.
+  Not part of the distributed package, and never a merge gate on timing.
 - `tests/`: dynamically generated fixtures plus unit and integration coverage.
 
 Dependency direction flows toward the typed models and core services. CLI, web, reports, and
@@ -32,6 +34,7 @@ tabulint version
 tabulint compare examples/generated/before.xlsx examples/generated/after_safe.xlsx \
   --config examples/tabulint.example.yml --json build/report.json --html build/report.html
 streamlit run web/app.py
+python -m benchmarks --profile smoke
 ```
 
 ## Required verification
