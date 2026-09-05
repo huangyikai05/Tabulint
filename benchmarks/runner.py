@@ -16,6 +16,8 @@ import tracemalloc
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as package_version
 from pathlib import Path
 from typing import Any
 
@@ -86,11 +88,27 @@ def _git_state() -> tuple[str | None, bool | None]:
     recorded revision, so the state is recorded rather than assumed clean.
     """
 
+    top_level = _git_output(["rev-parse", "--show-toplevel"])
+    if top_level is None:
+        return None, None
+    try:
+        if Path(top_level).resolve(strict=False) != REPO_ROOT.resolve(strict=False):
+            return None, None
+    except OSError:
+        return None, None
+
     revision = _git_output(["rev-parse", "HEAD"])
     if not revision:
         return None, None
     status = _git_output(["status", "--porcelain"])
     return revision, None if status is None else bool(status)
+
+
+def _installed_version(distribution_name: str) -> str | None:
+    try:
+        return package_version(distribution_name)
+    except PackageNotFoundError:
+        return None
 
 
 def environment_metadata() -> dict[str, Any]:
@@ -101,6 +119,7 @@ def environment_metadata() -> dict[str, Any]:
         "tabulint_version": __version__,
         "tabulint_revision": revision,
         "tabulint_working_tree_modified": modified,
+        "openpyxl_version": _installed_version("openpyxl"),
         "python_version": platform.python_version(),
         "python_implementation": platform.python_implementation(),
         "system": platform.system(),

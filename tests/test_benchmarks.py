@@ -8,10 +8,13 @@ wall-clock numbers differ between machines and must never become a merge gate.
 from __future__ import annotations
 
 import json
+import subprocess
+from importlib.metadata import version as package_version
 from pathlib import Path
 
 import pytest
 
+from benchmarks import runner
 from benchmarks.__main__ import main
 from benchmarks.runner import SCHEMA_VERSION, RunOptions, run_benchmark
 from benchmarks.workbooks import PROFILES, cases
@@ -22,6 +25,27 @@ CASE_NAMES = {case.name for case in cases(PROFILES["smoke"])}
 def _run(directory: Path, **overrides: object) -> dict[str, object]:
     options = RunOptions(profile="smoke", **overrides)  # type: ignore[arg-type]
     return run_benchmark(options, directory)
+
+
+def _git(repository: Path, *arguments: str) -> str:
+    completed = subprocess.run(
+        ["git", *arguments],
+        cwd=repository,
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=10,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    return completed.stdout.strip()
+
+
+def _commit_file(repository: Path, name: str) -> str:
+    path = repository / name
+    path.write_text("tracked\n", encoding="utf-8")
+    _git(repository, "add", name)
+    _git(repository, "commit", "-m", f"add {name}")
+    return _git(repository, "rev-parse", "HEAD")
 
 
 def test_smoke_profile_records_environment_limits_and_case_results(tmp_path: Path) -> None:
@@ -37,12 +61,14 @@ def test_smoke_profile_records_environment_limits_and_case_results(tmp_path: Pat
         "tabulint_version",
         "tabulint_revision",
         "tabulint_working_tree_modified",
+        "openpyxl_version",
         "python_version",
         "python_implementation",
         "system",
         "machine",
         "cpu_count",
     }
+    assert environment["openpyxl_version"] == package_version("openpyxl")
 
     limits = document["limits"]
     assert isinstance(limits, dict)
@@ -77,6 +103,43 @@ def test_result_document_never_records_a_local_path_or_account_name(tmp_path: Pa
         assert set(record["workbooks"]["before"]) == {"name", "size_bytes", "content_sha256"}
 
 
+def test_environment_ignores_parent_git_repository_revision(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    parent = tmp_path / "parent"
+    checkout = parent / "Tabulint"
+    checkout.mkdir(parents=True)
+    _git(parent, "init", "-b", "main")
+    _git(parent, "config", "user.name", "Tabulint tests")
+    _git(parent, "config", "user.email", "tabulint@example.invalid")
+    _commit_file(parent, "outside.txt")
+
+    monkeypatch.setattr(runner, "REPO_ROOT", checkout)
+
+    environment = runner.environment_metadata()
+    assert environment["tabulint_revision"] is None
+    assert environment["tabulint_working_tree_modified"] is None
+
+
+def test_environment_records_git_revision_when_checkout_is_repository_root(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    checkout = tmp_path / "Tabulint"
+    checkout.mkdir()
+    _git(checkout, "init", "-b", "main")
+    _git(checkout, "config", "user.name", "Tabulint tests")
+    _git(checkout, "config", "user.email", "tabulint@example.invalid")
+    revision = _commit_file(checkout, "inside.txt")
+
+    monkeypatch.setattr(runner, "REPO_ROOT", checkout)
+
+    environment = runner.environment_metadata()
+    assert environment["tabulint_revision"] == revision
+    assert environment["tabulint_working_tree_modified"] is False
+
+
 def test_bounded_traversal_case_reports_the_depth_limit(tmp_path: Path) -> None:
     document = _run(tmp_path, case_names=("bounded_traversal",))
 
@@ -88,9 +151,13 @@ def test_bounded_traversal_case_reports_the_depth_limit(tmp_path: Path) -> None:
     assert bounded["truncated_dependency_impacts"] >= 1
 
 
-def test_repeated_runs_generate_equivalent_workbooks_and_findings(tmp_path: Path) -> None:
-    first = _run(tmp_path / "first", case_names=("copied_formulas",))
-    second = _run(tmp_path / "second", case_names=("copied_formulas",))
+@pytest.mark.parametrize("case_name", sorted(CASE_NAMES))
+def test_repeated_runs_generate_equivalent_workbooks_and_findings_for_each_case(
+    tmp_path: Path,
+    case_name: str,
+) -> None:
+    first = _run(tmp_path / "first", case_names=(case_name,))
+    second = _run(tmp_path / "second", case_names=(case_name,))
 
     left = first["cases"][0]  # type: ignore[index]
     right = second["cases"][0]  # type: ignore[index]

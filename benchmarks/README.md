@@ -9,8 +9,10 @@ random source is used, and no timing threshold is asserted anywhere.
 
 ## Run it
 
-Install the development extras first, as described in
-[CONTRIBUTING.md](../CONTRIBUTING.md).
+Run these commands from a source checkout after installing the development extras, as described
+in [CONTRIBUTING.md](../CONTRIBUTING.md). The `benchmarks` package is for source-tree
+development and is not included in the installed wheel, so `python -m benchmarks` is not a
+wheel-installed command.
 
 ~~~bash
 # CI-sized functional smoke, a fraction of a second per case
@@ -59,7 +61,8 @@ The result file is JSON with `schema_version` at the top. Its blocks are:
 
 - `profile` and `profile_parameters`: the fixed generation parameters used.
 - `environment`: Tabulint version, checked-out revision, whether that working tree was modified,
-  Python version and implementation, operating system, machine, processor string, and CPU count.
+  openpyxl version, Python version and implementation, operating system, machine, processor
+  string, and CPU count.
   No user name, host name, or file path is recorded. A run with
   `tabulint_working_tree_modified` set to `true` cannot be reproduced from the recorded revision
   alone.
