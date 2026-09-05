@@ -339,6 +339,25 @@ The commands write machine-readable JSON and a self-contained HTML report to <co
 Generated reports are intentionally not presented as static golden verdicts; regenerate them
 from the synthetic source script and current deterministic implementation.
 
+## Benchmarks
+
+A source-checkout-only benchmark generates synthetic workbooks from fixed parameters and records
+review timing, workbook dimensions, the configured parser and dependency limits, environment
+metadata, and any bound that was reached:
+
+~~~bash
+python -m benchmarks --profile smoke
+python -m benchmarks --profile large --repeat 3
+~~~
+
+Results are written to <code>build/benchmarks/</code>. No generated workbook is committed, the
+<code>smoke</code> profile is the only one that runs in CI, and no timing threshold is asserted
+anywhere. Run <code>python -m benchmarks</code> from a source checkout; the benchmark package is
+excluded from installed wheels. A measurement describes one machine and one run; it is not a
+throughput promise. Read
+[benchmarks/README.md](https://github.com/huangyikai05/Tabulint/blob/main/benchmarks/README.md)
+for the result schema and reproduction details.
+
 ## Python API
 
 The supported top-level helper returns the same typed <code>ReviewResult</code> used by every

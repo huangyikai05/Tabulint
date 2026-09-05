@@ -7,7 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Tab
 
 ## [Unreleased]
 
-No user-visible changes have been recorded after the v0.1.0 release.
+### Added
+
+- Deterministic large-workbook benchmark under <code>benchmarks/</code>, run with
+  <code>python -m benchmarks</code>. Workbooks are generated from fixed parameters rather than
+  committed, results record timing, dimensions, configured limits, environment, and bounded-stop
+  reasons, and larger profiles are opt-in.
+- Functional benchmark smoke coverage in <code>tests/test_benchmarks.py</code>. It asserts no
+  timing threshold, so it cannot fail because a CI runner was slow.
 
 ## 0.1.0 - 2026-07-17
 

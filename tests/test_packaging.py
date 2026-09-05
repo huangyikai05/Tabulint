@@ -65,6 +65,7 @@ def test_fresh_build_contains_version_license_template_and_type_marker(tmp_path:
     source_directories = (
         ".streamlit",
         "action",
+        "benchmarks",
         "docs",
         "examples",
         "scripts",
@@ -124,6 +125,8 @@ def test_fresh_build_contains_version_license_template_and_type_marker(tmp_path:
         assert any(
             name.endswith("/scripts/review_changed_workbooks.py") for name in sdist_names
         )
+        # ``tests`` ships in the sdist, so the packages those tests import must ship too.
+        assert any(name.endswith("/benchmarks/workbooks.py") for name in sdist_names)
         assert any(name.endswith("/tabulint/py.typed") for name in sdist_names)
         assert any(
             name.endswith("/tabulint/reports/templates/report.html.j2")
